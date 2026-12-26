@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الكذاب الصادق</title>
+<style>
+:root{--blue:#0b3d91;--deep:#082a66;--green:#0f7a5a;--gold:#e0a82e;--cream:#fbf3df;--red:#c1272d;--ink:#1a1a1a}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:system-ui,Tahoma,sans-serif;color:var(--cream);background-color:var(--deep);
+background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Cg fill='none' stroke='%23e0a82e' stroke-width='1.5' opacity='.35'%3E%3Cpath d='M40 4l9 22 22-9-9 22 22 9-22 9 9 22-22-9-9 22-9-22-22 9 9-22-22-9 22-9-9-22 22 9z'/%3E%3C/g%3E%3Ccircle cx='40' cy='40' r='6' fill='%230f7a5a' opacity='.5'/%3E%3C/svg%3E")}
+main{max-width:520px;margin:auto;padding:16px;display:flex;flex-direction:column;gap:14px;min-height:100vh}
+.arch{background:var(--cream);color:var(--ink);border:5px solid var(--gold);border-radius:120px 120px 18px 18px;padding:34px 20px 22px;text-align:center;box-shadow:0 8px 0 var(--blue)}
+.arch h1{margin:0 0 6px;font-size:34px;color:var(--blue)}
+.arch p{margin:0;color:#444;line-height:1.7}
+.card{background:rgba(251,243,223,.96);color:var(--ink);border:3px solid var(--gold);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:12px;text-align:center}
+.card h2{margin:0;color:var(--blue)}
+button{font:inherit;font-weight:800;font-size:19px;padding:14px;border:0;border-radius:14px;background:var(--gold);color:var(--ink);cursor:pointer;box-shadow:0 4px 0 #9a7213}
+button:disabled{opacity:.45}
+button.green{background:var(--green);color:#fff;box-shadow:0 4px 0 #084d39}
+button.red{background:var(--red);color:#fff;box-shadow:0 4px 0 #7d1a1d}
+input{font:inherit;font-size:20px;padding:12px;border-radius:12px;border:3px solid var(--blue);text-align:center;width:100%}
+.avatars{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.avatars button{font-size:34px;padding:6px;background:#fff;box-shadow:none;border:3px solid transparent}
+.avatars button.on{border-color:var(--green);background:#e6f6ee}
+.players{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.pl{background:#fff;border:3px solid var(--blue);border-radius:16px;padding:8px;display:flex;align-items:center;gap:8px;color:var(--ink);font-weight:700}
+.pl .av{font-size:30px}
+.pl.me{border-color:var(--green)}
+.pl.sp{background:var(--gold)}
+.pl .sc{margin-inline-start:auto;color:var(--blue)}
+.code{font-size:44px;letter-spacing:8px;font-weight:900;color:var(--green);direction:ltr}
+.sky{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;direction:ltr;background:var(--deep);border:3px solid var(--gold);border-radius:16px;padding:12px;font-size:30px;color:var(--gold)}
+.big{font-size:60px;font-weight:900;color:var(--blue)}
+.order{border-radius:14px;padding:14px;font-size:24px;font-weight:900;color:#fff}
+.msg{color:#555}
+.err{color:var(--red);font-weight:800;min-height:1.4em}
+</style>
+</head>
+<body>
+<main>
+<div class="arch"><h1>الكذاب الصادق</h1><p>العب مع صحابك، كل واحد من تيليفونو</p></div>
+<div id="app"></div>
+</main>
+<script>
+const AV=['🦁','🐪','🦅','🐎','🦊','🐢','🦚','🐘'];
+const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
+let S=null,myId=null,secret=null,name='',avatar=0,err='',voted=false;
+const app=document.getElementById('app');
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!==undefined)e.textContent=x;if(c)e.className=c;return e};
+const send=m=>ws.send(JSON.stringify(m));
+function card(...k){const c=el('div',undefined,'card');c.append(...k);return c}
+function btn(t,f,c){const b=el('button',t,c);b.onclick=f;return b}
+function playersBox(speaker){const g=el('div',undefined,'players');S.players.forEach(p=>{const d=el('div',undefined,'pl'+(p.id===myId?' me':'')+(p.id===speaker?' sp':''));d.append(el('span',AV[p.avatar%8],'av'),el('span',p.name),el('span',String(p.score),'sc'));g.append(d)});return g}
+ws.onmessage=e=>{const m=JSON.parse(e.data);
+if(m.type==='you')myId=m.id;
+if(m.type==='error'){err=m.message;if(!S)home()}
+if(m.type==='secret')secret=m;
+if(m.type==='room'){const prev=S;S=m;if(!prev||prev.phase!==m.phase||prev.speaker!==m.speaker)voted=false;render()}};
+ws.onclose=()=>{app.replaceChildren(card(el('h2','انقطع الاتصال'),btn('عاود',()=>location.reload())))};
+function home(){
+const inp=el('input');inp.placeholder='سميتك';inp.maxLength=12;inp.value=name;
+const code=el('input');code.placeholder='رمز البيت (4 أرقام)';code.inputMode='numeric';code.maxLength=4;
+const av=el('div',undefined,'avatars');AV.forEach((a,i)=>{const b=el('button',a,i===avatar?'on':'');b.onclick=()=>{avatar=i;name=inp.value;home()};av.append(b)});
+app.replaceChildren(card(el('h2','شكون نتا؟'),inp,av,btn('صايب بيت جديد',()=>{name=inp.value||'لاعب';send({type:'create',name,avatar})},'green'),el('p','ولا دخل عند صحابك:','msg'),code,btn('دخل',()=>{name=inp.value||'لاعب';send({type:'join',code:code.value,name,avatar})}),el('div',err,'err')))}
+function render(){
+const host=S.host===myId,me=S.players.find(p=>p.id===myId);
+if(S.phase==='lobby'){
+app.replaceChildren(card(el('p','رمز البيت، عطيه لصحابك','msg'),el('div',S.code,'code'),playersBox(),el('p',S.players.length<3?'خاصنا 3 لاعبين على الأقل':'واجدين!','msg'),host?btn('بداو اللعب',()=>send({type:'start'}),'green'):el('p','تسنى المسؤول يبدا','msg')));return}
+if(S.phase==='end'){const top=Math.max(...S.players.map(p=>p.score));const w=S.players.filter(p=>p.score===top).map(p=>AV[p.avatar%8]+' '+p.name).join(' و ');
+app.replaceChildren(card(el('div','🏆','big'),el('h2','الرابح: '+w),playersBox(),host?btn('لعبة جديدة',()=>send({type:'again'}),'green'):el('p','تسنى المسؤول','msg')));return}
+const sp=S.players[S.players.findIndex(p=>p.id===S.speaker)]||S.players.find(p=>p.id===S.speaker);
+const speaker=S.players.find(p=>p.id===S.speaker)||S.players[0];
+const head=el('p','الجولة '+S.round+' من '+S.rounds,'msg');
+if(S.phase==='secret'){
+if(speaker.id===myId&&secret){const sky=el('div',undefined,'sky');const pos=[...Array(25).keys()].sort(()=>Math.random()-.5).slice(0,secret.stars);for(let i=0;i<25;i++)sky.append(el('span',pos.includes(i)?'★':'\u00a0'));
+const o=el('div',secret.lie?'كذب! قول عدد آخر':'قول الصحيح','order');o.style.background=secret.lie?'var(--red)':'var(--green)';
+app.replaceChildren(card(head,el('h2','نوبتك'),sky,o,btn('حفظت، قول العدد دابا',()=>send({type:'ready'}),'green'),playersBox(speaker.id)))}
+else app.replaceChildren(card(head,el('div',AV[speaker.avatar%8],'big'),el('h2',speaker.name+' كيشوف النجوم'),el('p','تسنى حتى يقول العدد بصوت عالي','msg'),playersBox(speaker.id)));return}
+if(S.phase==='vote'){
+if(speaker.id===myId)app.replaceChildren(card(head,el('h2','قول العدد بصوت عالي'),el('p','الباقي كيقررو: '+S.voted.length+' من '+(S.players.length-1),'msg'),playersBox(speaker.id)));
+else if(voted||S.voted.includes(myId))app.replaceChildren(card(head,el('h2','تسنى الباقي...'),el('p',S.voted.length+' من '+(S.players.length-1)+' صوتو','msg'),playersBox(speaker.id)));
+else app.replaceChildren(card(head,el('div',AV[speaker.avatar%8],'big'),el('h2','واش '+speaker.name+' صادق؟'),btn('صادق',()=>{voted=true;send({type:'vote',v:1});render()},'green'),btn('كذاب',()=>{voted=true;send({type:'vote',v:0});render()},'red'),playersBox(speaker.id)));return}
+if(S.phase==='reveal'){
+const o=el('div',S.lie?'كان كيكذب!':'كان صادق!','order');o.style.background=S.lie?'var(--red)':'var(--green)';
+app.replaceChildren(card(head,o,el('h2','العدد الصحيح: '+S.stars),playersBox(speaker.id),host?btn('كمل',()=>send({type:'next'}),'green'):el('p','تسنى المسؤول','msg')))}}
+home();
+</script>
+</body>
+</html>
